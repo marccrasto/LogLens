@@ -1,0 +1,46 @@
+{
+  "info": {
+    "name": "LogLens",
+    "description": "Starter collection. One request is done as an example; build the rest yourself by following docs/postman-curl.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Node API",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-Request-Id", "value": "postman-{{$randomUUID}}" }],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('database is ok', () => pm.expect(pm.response.json().status).to.eql('ok'));",
+                  "pm.test('request id is echoed', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.match(/^postman-/));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "TODO: add Search logs, Next page (uses {{cursor}}), Get one log, Ingest batch, Timeline, Timeline summary, Services."
+    },
+    {
+      "name": "FastAPI",
+      "item": [],
+      "description": "TODO: add Health, Error rate, Latency, Spikes, using {{pyUrl}}."
+    },
+    {
+      "name": "Error cases",
+      "item": [],
+      "description": "TODO: bad level (400), bad cursor (400), unknown id (404), invalid batch (400), hours=0 on FastAPI (422), rate limit (429 via the Collection Runner)."
+    }
+  ]
+}

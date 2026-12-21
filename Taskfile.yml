@@ -1,0 +1,17 @@
+# TODO (yours, Task): project commands
+#
+# Suggested tasks (name them however you like):
+#   db:up / db:down      start and stop Postgres with docker compose
+#   db:migrate           run db/migrations/*.sql in order with psql
+#   db:seed              python tools/generator/generate.py seed --rows 1000000 --truncate
+#   db:psql              open psql on DATABASE_URL
+#   node:install / node:dev / node:test / node:lint
+#   node:algos           node scripts/check-algorithms.js (in api-node)
+#   py:install           create .venv and pip install -r requirements-dev.txt
+#   py:dev               uvicorn app.main:app --reload --port 8000 --no-access-log
+#   py:test / py:lint    pytest / ruff check .
+#   live                 python tools/generator/generate.py live
+#   ci                   act, to run the workflows locally
+#
+# Tips: load .env with `dotenv: ['.env']`; use `dir:` so each task runs in
+# api-node or api-python; give each task a `desc:` so `task --list` is useful.

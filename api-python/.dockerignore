@@ -1,0 +1,1 @@
+# TODO (yours, Docker): keep .venv, __pycache__, tests, .pytest_cache and .env out of the image

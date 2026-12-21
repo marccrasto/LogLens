@@ -1,0 +1,23 @@
+[project]
+name = "loglens-analytics"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+# TODO (P6, Ruff): Ruff is Python's ESLint and Prettier in one (and very fast).
+# Add:
+#   [tool.ruff]
+#   line-length = 110
+#   target-version = "py312"
+#
+#   [tool.ruff.lint]
+#   select = ["E", "F", "I", "B", "UP"]
+#     E/F = pycodestyle + pyflakes (errors, unused imports)
+#     I   = import sorting
+#     B   = bugbear (likely bugs, e.g. mutable default arguments)
+#     UP  = pyupgrade (modern syntax)
+# Run: ruff check .   ruff check . --fix   ruff format .
+# Then add it to the Python CI workflow, next to pytest.

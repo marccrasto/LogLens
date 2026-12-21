@@ -1,0 +1,67 @@
+-- TODO Q2: add indexes, based on what you measured in Q1
+--
+-- Read docs/query-optimisation.md ("Indexes" and "Composite indexes") first.
+--
+-- WHAT IS AN INDEX? A separate, sorted structure (a B-tree) that maps column
+--   values to where the rows live, like the index at the back of a book. Instead
+--   of reading all 1M rows (a Seq Scan), Postgres walks down the tree in a few
+--   steps and reads only the matching rows.
+-- THE COST: every INSERT and UPDATE must also update every index, and indexes
+--   take disk space and memory. A log table gets a LOT of inserts, so add the
+--   indexes your queries need, not one per column.
+--
+-- STEPS: write each CREATE INDEX below, then rerun ANALYZE and the lab queries.
+--
+-- 1. Unfiltered newest-first listing (GET /api/logs with no filters):
+--      ORDER BY created_at DESC, id DESC LIMIT 51
+--    Index on (created_at, id). Postgres can read a B-tree backwards, so an
+--    ascending index serves a DESC, DESC sort too. Mixed directions
+--    (created_at DESC, id ASC) would need an index declared that way.
+--
+-- 2. One service's newest logs (GET /api/logs?service=payments), and the
+--    foreign key:
+--      WHERE service_id = ? ORDER BY created_at DESC, id DESC
+--    Composite index on (service_id, created_at, id).
+--    LEFT-MOST PREFIX RULE: an index on (a, b, c) is sorted by a, then b
+--    within each a, then c. It helps WHERE a = ?, WHERE a = ? AND b > ?, and
+--    WHERE a = ? ORDER BY b. It does NOT help WHERE b = ? on its own, just like a
+--    phone book sorted by (last name, first name) can't find every "Marc".
+--    Column order rule of thumb: equality filters first, then the range/sort column.
+--    This index also covers the foreign key service_id. Postgres doesn't index
+--    foreign keys for you, and an unindexed FK makes joins and
+--    DELETE FROM services slow.
+--
+-- 3. BONUS, for Q4: a PARTIAL index containing only error rows:
+--      ON logs (service_id, created_at) WHERE level = 'error'
+--    About 2% of the table, so it's small and fast, and it matches the
+--    "error count per service" query exactly.
+--
+-- 4. Don't index level by itself. With 4 possible values it isn't selective:
+--    "level = 'info'" matches about 80% of rows, and reading 80% of a table
+--    through an index is slower than a Seq Scan. Postgres would ignore it.
+--
+-- NAMING: idx_<table>_<columns>, e.g. idx_logs_service_created.
+-- ON A LIVE DATABASE: CREATE INDEX CONCURRENTLY builds without blocking writes
+--   (slower, and it can't run inside a transaction). Use it on RDS later.
+--
+-- CHECK
+--   \di+ logs*          (in psql: lists indexes and their sizes)
+--   ANALYZE logs;       (refreshes the planner's statistics)
+--   Then rerun Q1's EXPLAIN ANALYZE queries and compare.
+--
+-- INTERVIEW Q: Why not index every column?
+-- A: Each index slows down every write, uses disk and RAM (pushing useful data
+--    out of the cache), and the planner can only use a few per query anyway.
+--    Index for the queries you actually run, and measure.
+-- INTERVIEW Q: What's a covering index / index-only scan?
+-- A: If the index contains every column the query needs, Postgres can answer
+--    from the index without visiting the table ("Index Only Scan"). INCLUDE adds
+--    extra columns to an index just for this:
+--    CREATE INDEX ... ON logs (service_id, created_at) INCLUDE (latency_ms);
+-- INTERVIEW Q: B-tree vs hash vs GIN indexes?
+-- A: B-tree (the default) handles =, <, >, BETWEEN, ORDER BY and prefix LIKE
+--    'abc%'. Hash handles only =. GIN indexes "many values per row": jsonb
+--    keys, arrays, full-text search, and trigram search for LIKE '%term%'
+--    (the pg_trgm extension).
+
+-- Your indexes go here

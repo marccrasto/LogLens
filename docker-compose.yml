@@ -1,0 +1,15 @@
+# TODO (yours, Docker Compose): local stack
+#
+# Services:
+#   db          postgres (pin the major version), a named volume, a pg_isready healthcheck.
+#               Mount ./db/migrations to /docker-entrypoint-initdb.d so the schema is
+#               created on first start. Note: those scripts ONLY run when the volume is empty.
+#   api-node    build ./api-node (context: the repo root, see its Dockerfile), depends_on db healthy
+#   api-python  build ./api-python, depends_on db healthy. Don't publish its port at all:
+#               only api-node calls it, over the Compose network (ANALYTICS_URL=http://api-python:8000)
+#   nginx       (stage 9, see nginx/nginx.conf) the only service the browser talks to in production
+#
+# Carry-overs
+#   C4  Bind local-only ports to 127.0.0.1, e.g. "127.0.0.1:5432:5432", so Postgres
+#       isn't reachable from your network. Keep every comment in this file accurate.
+#   C8  Locally, env_file: .env is fine. In AWS, secrets come from Secrets Manager.

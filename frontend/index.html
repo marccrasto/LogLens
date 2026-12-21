@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LogLens</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>LogLens</h1>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </header>
+
+  <form class="filters" id="filters" autocomplete="off">
+    <label class="field field-search">
+      <span>Search messages</span>
+      <input type="search" id="search" placeholder="timeout, card declined…">
+    </label>
+    <label class="field">
+      <span>Service</span>
+      <select id="service"><option value="">All services</option></select>
+    </label>
+    <label class="field">
+      <span>Level</span>
+      <select id="level">
+        <option value="">All levels</option>
+        <option value="error">error</option>
+        <option value="warn">warn</option>
+        <option value="info">info</option>
+        <option value="debug">debug</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Day</span>
+      <input type="date" id="day">
+    </label>
+    <button type="reset" class="button-ghost" id="reset">Clear</button>
+  </form>
+
+  <main class="layout">
+    <section class="panel panel-logs" aria-labelledby="logs-title">
+      <div class="panel-head">
+        <h2 id="logs-title">Logs</h2>
+        <span class="muted" id="result-count"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Level</th>
+              <th scope="col">Service</th>
+              <th scope="col">Route</th>
+              <th scope="col">Status</th>
+              <th scope="col">Latency</th>
+              <th scope="col">Message</th>
+            </tr>
+          </thead>
+          <tbody id="log-rows"></tbody>
+        </table>
+      </div>
+      <button type="button" class="button" id="load-more" hidden>Load more</button>
+    </section>
+
+    <aside class="side">
+      <section class="panel" aria-labelledby="summary-title">
+        <div class="panel-head">
+          <h2 id="summary-title">Last 5 minutes</h2>
+          <span class="live-dot" title="Refreshes every 5 seconds"></span>
+        </div>
+        <div id="summary"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="timeline-title">
+        <div class="panel-head">
+          <h2 id="timeline-title">Live timeline</h2>
+          <span class="muted">all services, merged</span>
+        </div>
+        <ol class="timeline" id="timeline"></ol>
+      </section>
+
+      <section class="panel" aria-labelledby="errors-title">
+        <div class="panel-head">
+          <h2 id="errors-title">Error rate, 24 h</h2>
+          <span class="muted" id="errors-scope">all services</span>
+        </div>
+        <div id="error-chart" class="chart"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="latency-title">
+        <div class="panel-head">
+          <h2 id="latency-title">Slowest routes, 24 h</h2>
+        </div>
+        <div id="latency-table"></div>
+      </section>
+    </aside>
+  </main>
+
+  <dialog class="detail" id="detail">
+    <div class="detail-head">
+      <h2>Log detail</h2>
+      <button type="button" class="button-ghost" id="detail-close">Close</button>
+    </div>
+    <div id="detail-body"></div>
+  </dialog>
+</body>
+</html>

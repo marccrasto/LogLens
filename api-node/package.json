@@ -1,0 +1,19 @@
+{
+  "name": "loglens-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LogLens Node/Express API: log ingest, search and the live timeline",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file=../.env src/server.js",
+    "check:algos": "node scripts/check-algorithms.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "pg": "^8.16.0"
+  }
+}
