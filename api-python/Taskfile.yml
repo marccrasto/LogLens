@@ -1,0 +1,38 @@
+version: 3
+
+vars:
+  VENV: .venv
+  PIP: '{{.VENV}}/bin/pip'
+
+tasks:
+  install:
+    desc: Creates the .venv and installs Python api requirements
+    cmds:
+      - python3 -m venv {{.VENV}}
+      - '{{.PIP}} install --upgrade pip'
+      - '{{.PIP}} install -r requirements-dev.txt'
+    sources:
+      - requirements-dev.txt
+    generates:
+      - '{{.VENV}}/pyvenv.cfg'
+  
+  dev:
+    desc: Run the python app
+    cmds:
+      - '{{.VENV}}/bin/uvicorn app.main:app --reload --port 8000 --no-access-log'
+
+  test:
+    desc: Run tests for Python api
+    cmds:
+      - '{{.VENV}}/bin/pytest'
+      
+  lint:
+    desc: Run linting for Python api
+    cmds:
+      - '{{.VENV}}/bin/ruff check .'
+  
+  check:
+    desc: Run both testing and linting for Python api
+    cmds:
+      - task: test
+      - task: lint
