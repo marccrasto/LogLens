@@ -1,24 +1,42 @@
 version: 3
 
 vars:
+  # the .venv folder has python, pip installer under .venv/bin/
+  # The .venv/bin/ folder holds the venv's own copy of python and pip, plus every command-line tool its packages install: uvicorn, pytest, ruff
   VENV: .venv
+  # Path of the python package installer
   PIP: '{{.VENV}}/bin/pip'
 
 tasks:
   install:
     desc: Creates the .venv and installs Python api requirements
+    # python3 -m venv .venv will create the .venv folder in the current directory. Then we call the pip installer from the venv directory
     cmds:
       - python3 -m venv {{.VENV}}
       - '{{.PIP}} install --upgrade pip'
       - '{{.PIP}} install -r requirements-dev.txt'
+    # 'sources' doesn't create anything. They're basically a check that tells task if any of inputs and their contents listed under 'sources' (in this case, requirements-dev.txt) change, then Task should run again.
     sources:
       - requirements-dev.txt
+    # 'generates' doesn't create anything either. It is also a check that tells task that it is not required to run the commands again as the outputs listed under 'generates' (the cfg file) already exist
+    # Together with sources, they work like this:
+      # sources: the inputs. If they change, run again
+      # generates: the outputs. If they're missing, run again. Without 'generates', task would only look at requirements-dev.txt and check if it hasn't changed and then decide whether to run the commands. This is an issue because the venv could be deleted or not exist and task would still not run the command. With generates, task will look for the cfg file in venv and using that determine if the venv exists or not (if not, the cfg also would not exist)
     generates:
+    # Picked this file because it is created alongside the venv with the 'python3 -m venv {{.VENV}}' command
       - '{{.VENV}}/pyvenv.cfg'
   
   dev:
     desc: Run the python app
+    # uvicorn is the web server. It opens the port, accepts HTTP connections, turns each request into a call to your FastAPI app, and sends the response back
+    # FastAPI is the framework that allows you to define the routes and their logic
+    # In Node, Express does both, define the routes, and provide the server
+    # FastAPI and uvicorn talk through a standard interface called ASGI (Asynchronous Server Gateway Interface). Any ASGI server can run any ASGI framework, so you could swap uvicorn for another server without changing your code. Flask uses the older, non-async version of the standard, WSGI, usually with gunicorn.
     cmds:
+      # In the directory named app, go to file called 'main.py'. Then in that file, use the app variable. Before the colon, it is the file name. After the colon, it is the app object
+      # Listen on port 8000 while Node listens on 3000
+      # --reload means to reload the app every time the file is saved (development only)
+      # --no-access-log turns off uvicorn's own plain-text "GET /health 200" lines
       - '{{.VENV}}/bin/uvicorn app.main:app --reload --port 8000 --no-access-log'
 
   test:

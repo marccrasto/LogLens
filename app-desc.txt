@@ -1,0 +1,20 @@
+LogLens is a search engine and dashboard for an app's logs.
+
+A real-world example: imagine an online store. Behind the website are several small services: one for logins, one for orders, one for payments, one for sending emails. Every time something happens, each service writes a line in its log: "payment succeeded", "card declined", "request took 4 seconds".
+
+It's 2 AM, and customers start complaining that checkout is broken. The engineer on call opens LogLens and:
+
+Searches for errors from the payments service in the last hour, and sees hundreds of "payment processor timeout" messages.
+Watches the live timeline, which shows all services merged into one stream, to see what's happening right now.
+Checks the error-rate chart, and sees errors jumped at 1:47 AM. That lines up with a deploy.
+Opens the "slowest routes" list, and sees POST /payments went from 250 ms to 5 seconds.
+
+Within minutes they know what broke, when, and where, and they can roll back the deploy. Without a tool like this they'd be logging into servers and scrolling through text files.
+
+In LogLens:
+
+The generator plays the part of the online store's services, producing the logs.
+Node collects the logs, saves them and lets you search them.
+FastAPI does the maths: error rates, slowest routes and spike detection.
+Postgres stores everything.
+The dashboard is what the engineer looks at.

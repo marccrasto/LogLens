@@ -1,10 +1,7 @@
 # TODO (yours, Docker Compose): local stack
 #
 # Services:
-#   db          postgres (pin the major version), a named volume, a pg_isready healthcheck.
-#               Mount ./db/migrations to /docker-entrypoint-initdb.d so the schema is
-#               created on first start. Note: those scripts ONLY run when the volume is empty.
-#   api-node    build ./api-node (context: the repo root, see its Dockerfile), depends_on db healthy
+#   api-node    build ./api-node (context: the repo root, see its Dockerfile), depends_on database healthy
 #   api-python  build ./api-python, depends_on db healthy. Don't publish its port at all:
 #               only api-node calls it, over the Compose network (ANALYTICS_URL=http://api-python:8000)
 #   nginx       (stage 9, see nginx/nginx.conf) the only service the browser talks to in production
@@ -13,3 +10,33 @@
 #   C4  Bind local-only ports to 127.0.0.1, e.g. "127.0.0.1:5432:5432", so Postgres
 #       isn't reachable from your network. Keep every comment in this file accurate.
 #   C8  Locally, env_file: .env is fine. In AWS, secrets come from Secrets Manager.
+
+
+services:
+  database:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      # The reason why we don't want to mount our migrations this time is because this scripts won't run if the volume exists. If the volume exists and we add a new migration, that script won't run. We'd need 'task db:migrate' anyways for the script to run
+      # Since we're using 'task db:migrate', the order to create database would be:
+        # task db:start (starts empty database)
+        # task db:migrate (runs migrations)
+        # task db:seed (fill database up with old logs)
+      # Then for future uses, db:start and then db:migrate incase we have a new migration
+      # Moreover, AWS RDS doesn't have docker-entrypoint-initdb.d. You have to run migrations anyways with psql
+      #- ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # The first $ is used to escape the second $
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db_data:

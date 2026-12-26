@@ -3,10 +3,17 @@ version: 3
 # Load .env into every task's environment
 dotenv: ['.env']
 
+# Variables
 vars:
+  # A virtual environment is a private folder of python packages for one project. 
+  # Without one, 'pip install fastapi' would install into the python that everything on the laptop uses (problem of clashing for different versions)
+  # Why do we want to constantly add the path to every command as opposed to activating the venv?
+    # Because each task gets its own shell, so an activation in one command is gone in the next
+  # How the venv is created can be found in py:install
   PY_VENV: api-python/.venv
   MIGRATIONS_DIR: './db/migrations'
 
+# Kind of like libraries, you can access the tasks by calling library_name:task
 includes:
   node:
     taskfile: ./api-node/Taskfile.yml
@@ -17,7 +24,8 @@ includes:
     dir: ./api-python
 
 tasks:
-
+# First copy the .env.example file into .env. '|| true' means if command failed, don't throw an error, just return
+# Then install node dependencies and python dependencies
   setup:
     desc: Install dependencies for all apps and create .env
     cmds:
@@ -25,36 +33,60 @@ tasks:
       - task: node:install
       - task: py:install
 
+# Copied from the previous project. -d means detached or to run it in the background. --wait means to not return until the database is healthy and accepting connections (if there is a healthcheck in the compose definition). The database definition in the compose file has a healthcheck which reports the status. And --wait will wait for that status. If there is no healthcheck, then --wait waits for the container to start (which doesn't necessarily mean the database is running)
   db:start:
     desc: Start the compose database and wait till it's healthy
     cmds:
       - docker compose up -d --wait database
 
+# Stops the database but doesn't lose the data. To get rid of the data, docker compose down -v (-v doesn't exist for docker stop unfortunately). This deletes all containers and attached volumes
   db:stop:
     desc: Stop the compose database (data is kept)
     cmds:
       - docker compose stop database
 
+# A migration is a SQL file that changes the database's structure: create a table, add a column, add an index.
+# The files are numbered (001_schema.sql, 002_indexes.sql), committed to Git and run in order. Any database, whether on your laptop, in CI or on RDS, then ends up with exactly the same structure from the same files.
+# When you need a change later, you add a new file (003_...) instead of editting the database by hand. That's how every database, whether on your laptop, CI, or RDS will end up with the same structure. Without it, some databases might have an extra column because we added them manually as opposed to building them through files.
   db:migrate:
     desc: Run all migrations in order
+    # ls -v ... means to list the files in natural order so '002_...' comes after '001_...' and so on
+    # '-v ON_ERROR_STOP=1' makes psql stop and exit with an error at the first failing statement. By default psql keeps going after an error, so a broken migration would only half-apply
+    # -f "$file" means to run the sql in that file
+    # exit 1, if psql failed, stop the loop so that further migrations don't run on a broken schema
     cmds:
       - |
         for file in $(ls -v {{.MIGRATIONS_DIR}}/*.sql); do
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$file" || exit 1
         done
 
+# Seeding is like filling the database with 'history' or past data
+# The Python script reads DATABASE_URL from the environment, and Task's dotenv puts it there. 
+  # The script then connects to Postgres and bulk-loads the rows with COPY, Postgres's fastest way to insert data.
+# What is created?
+  # 1 million fake logs spread over 14 days, with daytime and nighttime traffic, slow requests, a few "incidents" where errors spike, and stack traces on errors. --truncate deletes the existing logs first.
+# db:seed needs the python venv because generate.py uses psycopg to talk to the database 
   db:seed:
     desc: Seed 1M logs (deletes existing logs first)
     deps: [py:install]
     cmds:
       - '{{.PY_VENV}}/bin/python tools/generator/generate.py seed --rows 1000000 --truncate'
 
+# psql is Postgres command-line client: a terminal where you type commands and see results. We included it in tasks because that saves us time of having to constantly put in the database url
+# We need it for query optimization
   db:psql:
     desc: Open psql on DATABASE_URL
     cmds:
       - psql "$DATABASE_URL"
+    # interactive: true means that Task will hand the keyboard and terminal to the program. Without it, Task may buffer or prefix the output, which can break programs you type into, like psql
     interactive: true
 
+# While seed is used to load 'history', live is used to send real-time logs (in batches) to the app
+# The generator pretends to be different services sending logs
+  # Every 5 seconds it builds a batch of about 100 logs, timestamped within the last few seconds.
+  #  It shuffles them out of order on purpose, the way real batches arrive.
+  #  Now and then it starts an "incident" on one service for 30–120 seconds, with many more errors and slower requests.
+  #  It sends the batch to POST /api/logs on the Node API.
   live:
     desc: Send live log batches to the Node API (start node:dev in another terminal first)
     deps: [py:install]
