@@ -22,9 +22,9 @@ tasks:
       - npm run lint
 
   algos:
-    desc: Check the algorithms via scripts/check-algorithms.js
+    desc: Check the algorithms via scripts/check-algorithms.js (e.g. task node:algos -- mergeSort)
     cmds:
-      - npm run check:algos
+      - npm run check:algos -- {{.CLI_ARGS}}
 
   check:
     desc: Run both testing and linting and check the algorithms for Node api
