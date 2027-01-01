@@ -1,54 +1,78 @@
 const { HttpError } = require('../utils/httpError');
 
-// TODO M3: validate the body of POST /api/logs
-//
-// WHAT: Check the request body has the right shape BEFORE it reaches the route
-//   or the database, and reply 400 with a list of problems if it doesn't.
-// WHY: Never trust the client. Without this, a missing field becomes a
-//   database error (a 500, which looks like YOUR bug), a 50,000-item batch
-//   ties up the database, and a typo in a level slips in as bad data.
-//
-// THE BODY must be an array of 1 to MAX_BATCH logs. Each log:
-//   service     string, 1-50 chars                           (required)
-//   created_at  ISO date string that parses to a valid date   (required)
-//   level       one of LEVELS                                 (required)
-//   message     string, 1-2000 chars                          (required)
-//   method      string, optional
-//   route       string, optional   e.g. "/orders/:id" (the pattern)
-//   path        string, optional   e.g. "/orders/123" (the actual URL)
-//   status      integer 100-599, optional
-//   latency_ms  integer >= 0, optional
-//   request_id  string, optional (the database checks it's a UUID)
-//   payload     object, optional
-//
-// STEPS
-//   1. If req.body isn't an array, or its length is 0 or over MAX_BATCH, call
-//      next(new HttpError(400, '...')) and return.
-//   2. Loop through the logs and collect EVERY problem in an array, like
-//      `[3].level must be one of debug, info, warn, error`, instead of stopping
-//      at the first one. The client can fix everything in one go.
-//   3. If there are problems: next(new HttpError(400, 'Invalid log batch', problems)).
-//      Otherwise next().
-//   Tip: Number.isInteger(x) is false for '5', 5.5 and NaN. That's what you want.
-// CHECK
-//   curl -i -X POST localhost:3000/api/logs -H 'content-type: application/json' \
-//     -d '[{"service":"payments","level":"loud"}]'
-//   -> 400 with details listing created_at, level and message
-//
-// INTERVIEW Q: 400 vs 422 for invalid input?
-// A: 400 Bad Request means the request is malformed. 422 Unprocessable Content
-//    means it's well-formed but fails validation. FastAPI uses 422; many Express
-//    APIs use 400 for both. Either is fine if you're consistent and document it.
-// INTERVIEW Q: Hand-written validation vs a library?
-// A: Libraries like zod or joi (or Pydantic in Python) declare the schema once,
-//    give consistent error messages, and can also give you TypeScript types.
-//    Writing it by hand once shows you what they do for you.
-
 const LEVELS = ['debug', 'info', 'warn', 'error'];
 const MAX_BATCH = 500;
+const METHODS = ["GET", "POST", "PATCH", "PUT", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE"];
+
+const routeRegex = /^\/(?:(?:[a-zA-Z0-9._~-]+|:[a-zA-Z_$][a-zA-Z0-9_$]*)(?:\/(?:[a-zA-Z0-9._~-]+|:[a-zA-Z_$][a-zA-Z0-9_$]*))*\/?)?$/;
+const pathRegex = /^\/(?:[a-zA-Z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})*(?:\/(?:[a-zA-Z0-9\-._~!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})*)*$/;
+const isoRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+
+function isValidISODate(str) {
+  if (typeof str !== 'string') return false;
+
+  if (!isoRegex.test(str)) return false;
+
+  const date = new Date(str);
+  return !Number.isNaN(date.getTime());
+}
 
 function validateLogBatch(req, res, next) {
-  // Your code goes here
+  if (!Array.isArray(req.body) || req.body.length === 0 || req.body.length > MAX_BATCH) {
+    // You have to return other wise the function won't stop and will continue onto next() which will proceed to send the logs to the respective route logic
+    return next(new HttpError(400, `Request Body must be an array and should have 1 - ${MAX_BATCH} logs`));
+  }
+
+  const logs = req.body;
+  const problems = [];
+  for (let i=0; i < logs.length; i++) {
+    const log = logs[i];
+    // Check if log is an object
+    if (typeof log !== 'object' || log === null || Array.isArray(log)) {
+      problems.push(`[${i}] must be an object`);
+      continue;
+    }
+    const { service, created_at, level, message, method, route, path, status, latency_ms, request_id, payload } = logs[i];
+    if (!service || typeof service !== "string" || service.length < 1 || service.length > 50) {
+      problems.push(`[${i}]. service is required and must be of type 'string' and must contain 1-50 characters`);
+    }
+    if (!created_at || !isValidISODate(created_at)) {
+      problems.push(`[${i}]. created_at is required and must be valid ISO date string that parses to a valid date`);
+    }
+    if (!level || !LEVELS.includes(level)) {
+      problems.push(`[${i}]. level is required and must be one of ${LEVELS.join(", ")}`);
+    }
+    if (!message || typeof message !== "string" || message.length < 1 || message.length > 2000) {
+      problems.push(`[${i}]. message is required and must be of type 'string' and must contain 1-2000 characters`);
+    }
+    if (method !== undefined && (typeof method !== "string" || !METHODS.includes(method))) {
+      problems.push(`[${i}]. method must be of type 'string' and should be one of ${METHODS.join(", ")}`);
+    }
+    // Do typeof before regex testing as .test() converts non strings to text
+    if (route !== undefined && (typeof route !== "string" || !routeRegex.test(route))) {
+      problems.push(`[${i}]. route must be a string and valid (example: "/orders/:id")`);
+    }
+    if (path !== undefined && (typeof path !== "string" || !pathRegex.test(path))) {
+      problems.push(`[${i}]. path must be a string and valid (example: "/orders/123")`);
+    }
+    if (status !== undefined && (!Number.isInteger(status) || status < 100 || status > 599)) {
+      problems.push(`[${i}]. status must be an integer between 100 - 599`);
+    }
+    if (latency_ms !== undefined && (!Number.isInteger(latency_ms) || latency_ms < 0)) {
+      problems.push(`[${i}]. latency_ms must be an integer between >= 0`);
+    }
+    if (request_id !== undefined && typeof request_id !== "string") {
+      problems.push(`[${i}]. request_id must be a string`);
+    }
+    // Null payloads are allowed (ordinary logs with no extra data)
+    if (payload !== undefined && (typeof payload !== "object" || Array.isArray(payload))) {
+      problems.push(`[${i}]. payload must be an object`);
+    }
+  }
+  if (problems.length > 0) {
+    return next(new HttpError(400, 'Invalid Log Batch', problems));
+  }
   next();
 }
 
